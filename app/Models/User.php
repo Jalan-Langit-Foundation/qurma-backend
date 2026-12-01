@@ -14,7 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens; 
 
-#[Fillable(['name', 'email', 'password', 'phone', 'role'])] // Pastikan 'role' ada atau sesuai kebutuhan fillable-mu
+#[Fillable(['name', 'email', 'password', 'phone'])] // Pastikan 'role' ada atau sesuai kebutuhan fillable-mu
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser // <--- 3. Tambahkan implements FilamentUser di sini
 {

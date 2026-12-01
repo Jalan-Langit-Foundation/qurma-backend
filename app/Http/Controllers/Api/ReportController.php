@@ -24,8 +24,6 @@ class ReportController extends Controller
 
         $report = $saving->report;
 
-        $report = $saving->report;
-
         if (! $report || ! $report->isPublished()) {
             return response()->json([
                 'success' => false,
@@ -60,7 +58,7 @@ class ReportController extends Controller
                     'location'       => $fulfillment?->location,
                     'slaughter_date' => $fulfillment?->slaughter_date?->toDateString(),
                     'notes'          => $report->notes,
-                    'published_at'   => $report->published_at->toIso8601String(),
+                    'published_at' => $report->published_at?->toIso8601String(),
                     'photos'         => [
                         'animal'       => $group('animal'),
                         'slaughter'    => $group('slaughter'),

@@ -5,7 +5,7 @@ namespace App\Filament\Resources\Savings\Pages;
 use App\Filament\Resources\Savings\SavingResource;
 use App\Services\SavingCalculator;
 use Carbon\Carbon;
-use Filament\Actions\DeleteAction;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 
@@ -14,11 +14,21 @@ class EditSaving extends EditRecord
     protected static string $resource = SavingResource::class;
 
     protected function getHeaderActions(): array
-    {
-        return [
-            DeleteAction::make(),
-        ];
-    }
+{
+    return [
+        Action::make('cancel')
+            ->label('Batalkan tabungan')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->visible(fn () => $this->record->status !== 'cancelled')
+            ->action(function () {
+    $this->record->update(['status' => 'cancelled']);
+    $this->refreshFormData(['status']);
+
+    Notification::make()->title('Tabungan dibatalkan')->success()->send();
+}),
+    ];
+}
 
     // Batas pelunasan hanya dicek kalau bulan mulai atau tenor diubah
     protected function beforeSave(): void

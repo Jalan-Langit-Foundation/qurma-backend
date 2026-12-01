@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSavingRequest;
+use App\Models\User;
 use App\Services\SavingCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SavingController extends Controller
 {
@@ -17,33 +19,34 @@ class SavingController extends Controller
 
     public function store(StoreSavingRequest $request): JsonResponse
     {
-        if (! $this->calculator->registrationOpen()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Pendaftaran Tabungan Qurban sudah ditutup (batas pendaftaran: '
-                    . $this->calculator->registrationDeadlineLabel() . ')',
-            ], 403);
-        }
 
-        $user = $request->user();
+        $data   = $request->validated();
+        $userId = $request->user()->id;
 
-        if ($user->savings()->where('status', 'active')->exists()) {
+        // Kunci baris user supaya dua permintaan bersamaan diproses berurutan
+        $saving = DB::transaction(function () use ($userId, $data) {
+            $user = User::whereKey($userId)->lockForUpdate()->first();
+
+            if ($user->savings()->where('status', 'active')->exists()) {
+                return null;
+            }
+
+            return $user->savings()->create([
+                'package_code'  => $data['package_code'],
+                'target_amount' => config("qurma.packages.{$data['package_code']}.price"),
+                'tenor_months'  => $data['tenor_months'] ?? $this->calculator->defaultTenor($data['start_month']),
+                'start_month'   => Carbon::createFromFormat('!Y-m', $data['start_month'])->toDateString(),
+                'program_year'  => config('qurma.program_year'),
+                'status'        => 'active',
+            ]);
+        });
+
+        if ($saving === null) {
             return response()->json([
                 'success' => false,
                 'message' => 'Kamu masih memiliki tabungan yang aktif',
             ], 409);
         }
-
-        $data = $request->validated();
-
-        $saving = $user->savings()->create([
-            'package_code'  => $data['package_code'],
-            'target_amount' => config("qurma.packages.{$data['package_code']}.price"),
-            'tenor_months'  => $data['tenor_months'] ?? $this->calculator->defaultTenor($data['start_month']),
-            'start_month'   => Carbon::createFromFormat('!Y-m', $data['start_month'])->toDateString(),
-            'program_year'  => config('qurma.program_year'),
-            'status'        => 'active',
-        ]);
 
         return response()->json([
             'success' => true,

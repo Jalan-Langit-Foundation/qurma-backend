@@ -14,27 +14,30 @@ class SavingForm
     public static function configure(Schema $schema): Schema
     {
         $packages = collect(config('qurma.packages'))
-            ->mapWithKeys(fn ($p, $code) => [
-                $code => $p['name']
-                    . ' - Rp' . number_format($p['price'], 0, ',', '.')
-                    . ' (' . $p['weight_min'] . '–' . $p['weight_max'] . ' kg)',
-            ])
-            ->all();
+    ->mapWithKeys(fn ($p, $code) => [
+        $code => $p['name']
+            . ' (Grade ' . $p['grade'] . ')'
+            . ' - Rp' . number_format($p['price'], 0, ',', '.')
+            . ' (' . $p['weight_min'] . '–' . $p['weight_max'] . ' kg)',
+    ])
+    ->all();
 
         $year = (int) config('qurma.program_year');
 
         return $schema
             ->components([
                 Select::make('user_id')
-                    ->label('Penabung')
-                    ->relationship(
-                        'user',
-                        'name',
-                        modifyQueryUsing: fn (Builder $query) => $query->where('role', 'user'),
-                    )
-                    ->searchable()
-                    ->preload()
-                    ->required(),
+    ->label('Penabung')
+    ->relationship(
+        'user',
+        'name',
+        modifyQueryUsing: fn (Builder $query) => $query->where('role', 'user'),
+    )
+    ->searchable()
+    ->preload()
+    ->disabledOn('edit')
+    ->dehydrated(fn (string $operation) => $operation === 'create')
+    ->required(),
 
                 Select::make('package_code')
                     ->label('Paket')

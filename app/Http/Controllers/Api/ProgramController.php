@@ -40,6 +40,7 @@ class ProgramController extends Controller
                     'payoff_deadline'        => $calc->payoffDeadline()->toDateString(),
                     'last_installment_month' => $calc->lastInstallmentMonth(),
                     'packages'               => $packages,
+                    'price_status'           => config('qurma.price_status', 'draft'),
                 ],
             ],
         ]);

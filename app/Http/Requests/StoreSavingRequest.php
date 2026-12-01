@@ -4,10 +4,26 @@ namespace App\Http\Requests;
 
 use App\Services\SavingCalculator;
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
 class StoreSavingRequest extends ApiRequest
 {
+    public function authorize(): bool
+{
+    return app(SavingCalculator::class)->registrationOpen();
+}
+
+protected function failedAuthorization(): void
+{
+    $label = app(SavingCalculator::class)->registrationDeadlineLabel();
+
+    throw new HttpResponseException(response()->json([
+        'success' => false,
+        'message' => "Pendaftaran Tabungan Qurban sudah ditutup (batas pendaftaran: {$label})",
+    ], 403));
+}
+
     public function rules(): array
     {
         $calc = app(SavingCalculator::class);

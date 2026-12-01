@@ -4,8 +4,6 @@ namespace App\Filament\Resources\Savings\Tables;
 
 use App\Models\Saving;
 use App\Services\SavingCalculator;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -33,9 +31,17 @@ class SavingsTable
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('package_code')
-                    ->label('Paket')
-                    ->badge()
-                    ->formatStateUsing(fn ($state) => config("qurma.packages.$state.name", $state)),
+    ->label('Paket')
+    ->badge()
+    ->formatStateUsing(function ($state) {
+        $package = config("qurma.packages.$state");
+
+        if (!$package) {
+            return $state;
+        }
+
+        return $package['name'] . ' (Grade ' . $package['grade'] . ')';
+    }),
 
                 TextColumn::make('target_amount')
                     ->label('Target')
@@ -82,8 +88,12 @@ class SavingsTable
             ])
             ->filters([
                 SelectFilter::make('package_code')
-                    ->label('Paket')
-                    ->options(collect(config('qurma.packages'))->map(fn ($p) => $p['name'])->all()),
+    ->label('Paket')
+    ->options(
+        collect(config('qurma.packages'))->map(
+            fn ($p) => $p['name'] . ' (Grade ' . $p['grade'] . ')'
+        )->all()
+    ),
 
                 SelectFilter::make('program_year')
                     ->label('Tahun program')
@@ -111,13 +121,8 @@ class SavingsTable
                         return $query->whereIn('savings.id', $ids);
                     }),
             ])
-            ->recordActions([
+                        ->recordActions([
                 EditAction::make(),
-            ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 }

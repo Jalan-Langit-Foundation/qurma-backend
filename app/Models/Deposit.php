@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Deposit extends Model
 {
+    use SoftDeletes, Auditable;
+
     protected $fillable = ['saving_id', 'recorded_by', 'amount', 'paid_at', 'note'];
 
     protected $casts = [
@@ -19,9 +23,16 @@ class Deposit extends Model
             $deposit->recorded_by ??= auth()->id();
         });
 
-        // Diubah menggunakan parentSaving sesuai dengan nama relasi di bawah
-        static::saved(fn (Deposit $deposit) => $deposit->parentSaving?->refreshStatus());
-        static::deleted(fn (Deposit $deposit) => $deposit->parentSaving?->refreshStatus());
+        // Setoran tidak boleh dipindah ke tabungan lain
+        static::updating(function (Deposit $deposit) {
+            if ($deposit->isDirty('saving_id')) {
+                $deposit->saving_id = $deposit->getOriginal('saving_id');
+            }
+        });
+
+        static::saved(fn (Deposit $d) => $d->parentSaving?->refreshStatus());
+        static::deleted(fn (Deposit $d) => $d->parentSaving?->refreshStatus());
+        static::restored(fn (Deposit $d) => $d->parentSaving?->refreshStatus());
     }
 
     public function parentSaving(): BelongsTo

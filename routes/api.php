@@ -13,8 +13,10 @@ use App\Http\Controllers\Api\ProgramController;
 use Illuminate\Support\Facades\Route;
 
 // Endpoint publik
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/login', [AuthController::class, 'login'])->name('login');
+Route::middleware('throttle:5,1')->group(function () {
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->name('login');
+});
 Route::get('/program', [ProgramController::class, 'show']);
 
 // Endpoint yang membutuhkan login

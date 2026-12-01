@@ -6,6 +6,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -35,12 +36,21 @@ class PhotosRelationManager extends RelationManager
 
                 FileUpload::make('file_path')
                     ->label('Foto')
+                    ->helperText('Foto laporan bersifat publik bagi pemilik tabungan. Jangan unggah foto yang '
+                        . 'menampilkan wajah penerima manfaat tanpa izin tertulis, dan hindari data pribadi '
+                        . '(nomor telepon, kondisi sensitif).')
                     ->image()
                     ->disk('public')
                     ->directory('reports')
                     ->visibility('public')
                     ->maxSize(4096)
                     ->required(),
+
+                // #22: konfirmasi wajib, tidak disimpan ke database
+                Checkbox::make('privacy_confirmed')
+                    ->label('Saya sudah memastikan foto ini aman dipublikasikan (tidak ada wajah/data pribadi tanpa izin).')
+                    ->accepted()
+                    ->dehydrated(false),
             ]);
     }
 
@@ -49,9 +59,7 @@ class PhotosRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('type')
             ->columns([
-                ImageColumn::make('file_path')
-                    ->label('Foto')
-                    ->disk('public'),
+                ImageColumn::make('file_path')->label('Foto')->disk('public'),
 
                 TextColumn::make('type')
                     ->label('Kategori')

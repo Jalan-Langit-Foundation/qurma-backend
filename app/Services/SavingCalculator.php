@@ -35,9 +35,11 @@ class SavingCalculator
     }
 
     public function registrationOpen(): bool
-    {
-        return now()->lte($this->registrationDeadline());
-    }
+{
+    return (bool) config('qurma.registration_enabled', true)
+        && (bool) ($this->settings()->registration_enabled ?? true)
+        && now()->lte($this->registrationDeadline());
+}
 
     /** Bulan (YYYY-MM) terakhir yang boleh dipakai cicilan. */
     public function lastInstallmentMonth(): string

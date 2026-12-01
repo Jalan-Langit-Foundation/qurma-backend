@@ -20,6 +20,19 @@ class ReportsTable
                     ->label('Penabung')
                     ->searchable(),
 
+                TextColumn::make('parentSaving.package_code')
+                    ->label('Paket')
+                    ->badge()
+                    ->formatStateUsing(function ($state) {
+                        $package = config("qurma.packages.$state");
+
+                        if (!$package) {
+                            return $state;
+                        }
+
+                        return $package['name'] . ' (Grade ' . $package['grade'] . ')';
+                    }),
+
                 TextColumn::make('photos_count')
                     ->label('Foto'),
 
@@ -28,7 +41,7 @@ class ReportsTable
                     ->badge()
                     ->color(fn ($record): string => $record->isPublished() ? 'success' : ($record->published_at ? 'warning' : 'gray'))
                     ->formatStateUsing(fn ($record): string => $record->isPublished() ? 'Dipublikasikan' : ($record->published_at ? 'Terjadwal' : 'Draf')),
-                    
+
                 TextColumn::make('published_at')
                     ->label('Tanggal publish')
                     ->dateTime('d M Y H:i'),
