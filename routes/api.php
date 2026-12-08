@@ -1,30 +1,34 @@
-
 <?php
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DepositController;
 use App\Http\Controllers\Api\FulfillmentController;
-use App\Http\Controllers\Api\ReportController;
-use App\Http\Controllers\Api\SavingController;
-use App\Http\Controllers\Api\TransactionController;
-use App\Http\Controllers\Api\UserDashboardController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProgramController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\SavingController;
+use App\Http\Controllers\Api\TermsController;
+use App\Http\Controllers\Api\TransactionController;
+use App\Http\Controllers\Api\UserDashboardController;
 use Illuminate\Support\Facades\Route;
 
-// Endpoint publik
-Route::middleware('throttle:5,1')->group(function () {
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/login', [AuthController::class, 'login'])->name('login');
-});
+// Endpoint publik (limiter ada di AppServiceProvider)
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+Route::post('/auth/forgot-password', [PasswordResetController::class, 'sendLink'])->middleware('throttle:forgot-password');
+Route::post('/auth/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:forgot-password');
+
 Route::get('/program', [ProgramController::class, 'show']);
 
 // Endpoint yang membutuhkan login
 Route::middleware('auth:sanctum')->group(function () {
-
     // Autentikasi
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+    // Syarat & ketentuan
+    Route::get('/terms/status', [TermsController::class, 'status']);
 
     // Profil pengguna
     Route::put('/user/profile', [ProfileController::class, 'update']);

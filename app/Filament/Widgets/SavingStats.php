@@ -11,6 +11,10 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class SavingStats extends StatsOverviewWidget
 {
+    // Angka kecil = lebih atas. Widget lain (Selamat Datang = -3, tabel = -1),
+    // jadi -10 menaruh 4 kartu ringkasan di paling atas dashboard.
+    protected static ?int $sort = -10;
+
     protected function getStats(): array
     {
         $calc   = app(SavingCalculator::class);

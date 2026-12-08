@@ -49,7 +49,7 @@ class ReportController extends Controller
                 'report' => [
                     'saving_id'      => $saving->id,
                     'program_year'   => $saving->program_year,
-                    'shohibul_name'  => $request->user()->name,
+                    'shohibul_name' => $saving->shohibul_name ?: $request->user()->name,
                     'package'        => [
                         'code' => $saving->package_code,
                         'name' => config("qurma.packages.{$saving->package_code}.name", $saving->package_code),

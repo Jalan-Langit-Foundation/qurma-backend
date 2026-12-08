@@ -35,6 +35,11 @@ class DepositsRelationManager extends RelationManager
                             $saving = $this->getOwnerRecord();
 
                             return function (string $attribute, mixed $value, Closure $fail) use ($saving, $record): void {
+                                if ($saving->status === 'cancelled') {
+                                    $fail('Tabungan ini sudah dibatalkan, tidak bisa menerima setoran.');
+                                    return;
+                                }
+
                                 $query = $saving->deposits();
 
                                 if ($record) {
@@ -95,14 +100,21 @@ class DepositsRelationManager extends RelationManager
                 TextColumn::make('recorder.name')->label('Dicatat oleh'),
             ])
             ->headerActions([
-                CreateAction::make()->label('Catat setoran'),
+                // Tabungan yang dibatalkan tidak bisa menerima setoran baru
+                CreateAction::make()
+                    ->label('Catat setoran')
+                    ->modalHeading(fn () => 'Catat setoran ' . $this->getOwnerRecord()->code)
+                    ->visible(fn () => $this->getOwnerRecord()->status !== 'cancelled'),
             ])
             ->recordActions([
-                EditAction::make(),
-                // Soft delete + tercatat di audit_logs. Tidak ada bulk delete.
+                // Setoran tabungan batal dibekukan supaya angka refund tidak berubah
+                EditAction::make()
+                    ->hidden(fn () => $this->getOwnerRecord()->status === 'cancelled'),
+
                 DeleteAction::make()
                     ->requiresConfirmation()
-                    ->modalDescription('Setoran akan dikeluarkan dari perhitungan dan tercatat di log audit.'),
+                    ->modalDescription('Setoran akan dikeluarkan dari perhitungan dan tercatat di log audit.')
+                    ->hidden(fn () => $this->getOwnerRecord()->status === 'cancelled'),
             ]);
     }
 }

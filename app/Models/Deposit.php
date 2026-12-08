@@ -20,6 +20,11 @@ class Deposit extends Model
     protected static function booted(): void
     {
         static::creating(function (Deposit $deposit) {
+            // Tabungan yang sudah dibatalkan tidak boleh menerima setoran lagi
+            if (Saving::query()->whereKey($deposit->saving_id)->value('status') === 'cancelled') {
+                return false;
+            }
+
             $deposit->recorded_by ??= auth()->id();
         });
 

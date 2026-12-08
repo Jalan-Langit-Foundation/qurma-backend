@@ -28,6 +28,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->brandName('Qurma JLF') // <-- Ditambahkan di sini
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')   
             ->login()
             ->colors([
                 'primary' => Color::Amber,

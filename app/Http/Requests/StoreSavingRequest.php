@@ -5,22 +5,32 @@ namespace App\Http\Requests;
 use App\Services\SavingCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use App\Models\TermsAcceptance;
 use Illuminate\Validation\Rule;
 
 class StoreSavingRequest extends ApiRequest
 {
     public function authorize(): bool
 {
-    return app(SavingCalculator::class)->registrationOpen();
+    return app(SavingCalculator::class)->registrationOpen()
+        && TermsAcceptance::userHasConsented((int) $this->user()?->id);
 }
 
 protected function failedAuthorization(): void
 {
-    $label = app(SavingCalculator::class)->registrationDeadlineLabel();
+    $calc = app(SavingCalculator::class);
+
+    if (! $calc->registrationOpen()) {
+        $message = now()->gt($calc->registrationDeadline())
+            ? 'Pendaftaran Tabungan Qurban sudah ditutup (batas pendaftaran: ' . $calc->registrationDeadlineLabel() . ')'
+            : 'Pendaftaran Tabungan Qurban sedang ditutup';
+    } else {
+        $message = 'Akun ini belum menyetujui Syarat & Ketentuan';
+    }
 
     throw new HttpResponseException(response()->json([
         'success' => false,
-        'message' => "Pendaftaran Tabungan Qurban sudah ditutup (batas pendaftaran: {$label})",
+        'message' => $message,
     ], 403));
 }
 

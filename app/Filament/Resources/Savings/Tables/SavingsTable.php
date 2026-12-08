@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Savings\Tables;
 
 use App\Models\Saving;
 use App\Services\SavingCalculator;
+use App\Support\SavingExport;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -20,10 +22,21 @@ class SavingsTable
             ->modifyQueryUsing(fn ($query) => $query->with('user')->withSum('deposits', 'amount'))
             ->defaultSort('id', 'desc')
             ->columns([
+                TextColumn::make('code')
+                    ->label('ID Peserta')
+                    ->searchable()
+                    ->sortable()
+                    ->copyable(),
+
                 TextColumn::make('user.name')
                     ->label('Penabung')
                     ->searchable()
                     ->sortable(),
+
+                TextColumn::make('shohibul_name')
+                    ->label('Shohibul Qurban')
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('user.phone')
                     ->label('WhatsApp')
@@ -31,17 +44,17 @@ class SavingsTable
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('package_code')
-    ->label('Paket')
-    ->badge()
-    ->formatStateUsing(function ($state) {
-        $package = config("qurma.packages.$state");
+                    ->label('Paket')
+                    ->badge()
+                    ->formatStateUsing(function ($state) {
+                        $package = config("qurma.packages.$state");
 
-        if (!$package) {
-            return $state;
-        }
+                        if (! $package) {
+                            return $state;
+                        }
 
-        return $package['name'] . ' (Grade ' . $package['grade'] . ')';
-    }),
+                        return $package['name'] . ' (Grade ' . $package['grade'] . ')';
+                    }),
 
                 TextColumn::make('target_amount')
                     ->label('Target')
@@ -82,18 +95,47 @@ class SavingsTable
                         default     => 'gray',
                     }),
 
+                TextColumn::make('refund_state')
+                    ->label('Refund')
+                    ->state(function ($record) {
+                        if ($record->status !== 'cancelled') {
+                            return null;
+                        }
+
+                        if ($record->refunded_at) {
+                            return 'Sudah direfund';
+                        }
+
+                        $due = $record->cancelled_at?->copy()->addWeekdays(7)->format('d M Y');
+
+                        return 'Menunggu refund' . ($due ? " (maks. $due)" : '');
+                    })
+                    ->badge()
+                    ->color(fn ($state) => str_starts_with((string) $state, 'Menunggu') ? 'warning' : 'success')
+                    ->placeholder('-'),
+
+                TextColumn::make('cancelled_at')
+                    ->label('Dibatalkan')
+                    ->dateTime('d M Y H:i')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('refunded_at')
+                    ->label('Direfund')
+                    ->dateTime('d M Y H:i')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('start_month')
                     ->label('Mulai')
                     ->date('M Y'),
             ])
             ->filters([
                 SelectFilter::make('package_code')
-    ->label('Paket')
-    ->options(
-        collect(config('qurma.packages'))->map(
-            fn ($p) => $p['name'] . ' (Grade ' . $p['grade'] . ')'
-        )->all()
-    ),
+                    ->label('Paket')
+                    ->options(
+                        collect(config('qurma.packages'))->map(
+                            fn ($p) => $p['name'] . ' (Grade ' . $p['grade'] . ')'
+                        )->all()
+                    ),
 
                 SelectFilter::make('program_year')
                     ->label('Tahun program')
@@ -108,6 +150,11 @@ class SavingsTable
                         'cancelled' => 'Dibatalkan',
                     ]),
 
+                Filter::make('waiting_refund')
+                    ->label('Menunggu refund')
+                    ->toggle()
+                    ->query(fn ($query) => $query->where('status', 'cancelled')->whereNull('refunded_at')),
+
                 Filter::make('overdue')
                     ->label('Telat setoran')
                     ->toggle()
@@ -121,7 +168,13 @@ class SavingsTable
                         return $query->whereIn('savings.id', $ids);
                     }),
             ])
-                        ->recordActions([
+            ->headerActions([
+                Action::make('exportExcel')
+                    ->label('Unduh Excel (data mudhohi)')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->action(fn () => SavingExport::download()),
+            ])
+            ->recordActions([
                 EditAction::make(),
             ]);
     }
