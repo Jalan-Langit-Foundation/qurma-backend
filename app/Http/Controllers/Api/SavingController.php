@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSavingRequest;
 use App\Models\User;
 use App\Services\SavingCalculator;
+use App\Support\AdminNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,6 @@ class SavingController extends Controller
 
     public function store(StoreSavingRequest $request): JsonResponse
     {
-
         $data   = $request->validated();
         $userId = $request->user()->id;
 
@@ -47,6 +47,8 @@ class SavingController extends Controller
                 'message' => 'Kamu masih memiliki tabungan yang aktif',
             ], 409);
         }
+
+        AdminNotifier::newSaving($saving);
 
         return response()->json([
             'success' => true,

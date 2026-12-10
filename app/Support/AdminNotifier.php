@@ -24,14 +24,23 @@ class AdminNotifier
         );
 
         try {
-            $admins = User::query()->where('role', 'admin')->get();
+            User::query()->where('role', 'admin')->get()->each(function (User $admin) use ($title, $body) {
+                // Jangan kirim dua kali: lewati kalau admin ini sudah punya notifikasi yang sama
+                if ($admin->notifications()->where('data->title', $title)->exists()) {
+                    return;
+                }
 
-            Notification::make()
-                ->title($title)
-                ->body($body)
-                ->icon('heroicon-o-user-plus')
-                ->success()
-                ->sendToDatabase($admins);
+                // notifyNow = disimpan langsung, tidak lewat antrean (hosting cPanel biasanya
+                // tidak punya proses "queue:work"). Objek notifikasi dibuat baru untuk tiap admin.
+                $admin->notifyNow(
+                    Notification::make()
+                        ->title($title)
+                        ->body($body)
+                        ->icon('heroicon-o-user-plus')
+                        ->success()
+                        ->toDatabase()
+                );
+            });
         } catch (\Throwable $e) {
             report($e); // jangan sampai pendaftaran gagal gara-gara notifikasi
         }
