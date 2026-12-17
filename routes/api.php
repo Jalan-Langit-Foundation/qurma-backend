@@ -9,6 +9,9 @@ use App\Http\Controllers\Api\ProgramController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SavingController;
 use App\Http\Controllers\Api\TermsController;
+use App\Http\Controllers\Api\InitialDepositController;
+use App\Http\Controllers\Api\RegistrationController;
+use App\Http\Controllers\Api\PaymentSubmissionController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UserDashboardController;
 use Illuminate\Support\Facades\Route;
@@ -48,4 +51,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Dashboard pengguna
     Route::get('/user/dashboard', [UserDashboardController::class, 'index']);
+
+    // Pendaftaran dan donasi awal
+Route::get('/registration/status', [RegistrationController::class, 'status']);
+Route::post('/registration/initial-deposit', [InitialDepositController::class, 'store'])
+    ->middleware('throttle:payment-submission');
+
+// Pengajuan pembayaran dan riwayat
+Route::get('/savings/{id}/payment-submissions', [PaymentSubmissionController::class, 'index'])
+    ->whereNumber('id');
+
+Route::post('/savings/{id}/payment-submissions', [PaymentSubmissionController::class, 'store'])
+    ->whereNumber('id')
+    ->middleware('throttle:payment-submission');
+
+
 });

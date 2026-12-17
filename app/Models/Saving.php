@@ -16,9 +16,18 @@ class Saving extends Model
     use SoftDeletes, Auditable;
 
     protected $fillable = [
-        'user_id', 'package_code', 'target_amount', 'tenor_months', 'start_month',
-        'program_year', 'status', 'shohibul_name', 'cancelled_at', 'refunded_at',
-    ];
+    'user_id',
+    'package_code',
+    'target_amount',
+    'tenor_months',
+    'start_month',
+    'program_year',
+    'status',
+    'shohibul_name',
+    'qurban_for',
+    'cancelled_at',
+    'refunded_at',
+];
 
     protected $casts = [
         'start_month'  => 'date',
@@ -128,6 +137,12 @@ static::created(function (Saving $saving) {
     public function deposits(): HasMany
     {
         return $this->hasMany(Deposit::class);
+    }
+
+
+    public function paymentSubmissions(): HasMany
+    {
+        return $this->hasMany(PaymentSubmission::class);
     }
 
     public function fulfillment(): HasOne

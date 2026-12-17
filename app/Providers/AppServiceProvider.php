@@ -48,6 +48,12 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('payment-submission', function (Request $request) {
+    return Limit::perMinute(5)->by(
+        'payment:' . ($request->user()?->id ?? $request->ip())
+    );
+});
+
         // Tautan reset kata sandi mengarah ke halaman frontend
         $resetUrl = fn ($user, string $token) => rtrim((string) config('qurma.frontend_url'), '/')
             . '/reset-password?token=' . $token . '&email=' . urlencode($user->getEmailForPasswordReset());

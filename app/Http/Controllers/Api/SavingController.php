@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSavingRequest;
 use App\Models\User;
 use App\Services\SavingCalculator;
-use App\Support\AdminNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,13 +31,17 @@ class SavingController extends Controller
             }
 
             return $user->savings()->create([
-                'package_code'  => $data['package_code'],
-                'target_amount' => config("qurma.packages.{$data['package_code']}.price"),
-                'tenor_months'  => $data['tenor_months'] ?? $this->calculator->defaultTenor($data['start_month']),
-                'start_month'   => Carbon::createFromFormat('!Y-m', $data['start_month'])->toDateString(),
-                'program_year'  => config('qurma.program_year'),
-                'status'        => 'active',
-            ]);
+    'package_code'  => $data['package_code'],
+    'target_amount' => config("qurma.packages.{$data['package_code']}.price"),
+    'tenor_months'  => $data['tenor_months'] ?? $this->calculator->defaultTenor($data['start_month']),
+    'start_month'   => Carbon::createFromFormat('!Y-m', $data['start_month'])->toDateString(),
+    'program_year'  => config('qurma.program_year'),
+    'status'        => 'active',
+    'qurban_for'    => $data['qurban_for'],
+    'shohibul_name' => $data['qurban_for'] === 'other'
+        ? $data['mudhohi_name']
+        : $user->name,
+]);
         });
 
         if ($saving === null) {
@@ -47,8 +50,6 @@ class SavingController extends Controller
                 'message' => 'Kamu masih memiliki tabungan yang aktif',
             ], 409);
         }
-
-        AdminNotifier::newSaving($saving);
 
         return response()->json([
             'success' => true,

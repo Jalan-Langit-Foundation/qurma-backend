@@ -40,6 +40,13 @@ protected function failedAuthorization(): void
 
         return [
             'package_code' => ['required', Rule::in(array_keys(config('qurma.packages')))],
+            'qurban_for' => ['required', Rule::in(['self', 'other'])],
+            'mudhohi_name' => [
+                'nullable',
+                'string',
+                'max:100',
+                'required_if:qurban_for,other',
+            ],
             'start_month'  => [
                 'bail', 'required', 'date_format:Y-m',
                 function ($attribute, $value, $fail) use ($calc) {

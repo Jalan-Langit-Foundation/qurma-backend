@@ -195,9 +195,11 @@ class SavingCalculator
         $fulfillment = $saving->fulfillment?->status;
 
         return [
-            'id'      => $saving->id,
-            'code' => $saving->code,
-            'package' => [
+    'id'           => $saving->id,
+    'code'         => $saving->code,
+    'qurban_for'   => $saving->qurban_for,
+    'mudhohi_name' => $saving->shohibul_name,
+    'package' => [
                 'code' => $saving->package_code,
                 'name' => config("qurma.packages.{$saving->package_code}.name", $saving->package_code),
             ],
