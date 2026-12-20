@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 class PaymentSubmissionController extends Controller
 {
     /**
-     * Menampilkan riwayat pengajuan pembayaran.
+     * Menampilkan riwayat pengajuan pembayaran peserta.
      */
     public function index(Request $request, int $id): JsonResponse
     {
@@ -50,17 +50,13 @@ class PaymentSubmissionController extends Controller
     }
 
     /**
-     * Mengirim bukti pembayaran top-up.
+     * Mengirim pengajuan pembayaran top-up.
      */
     public function store(Request $request, int $id): JsonResponse
     {
         $validated = $request->validate([
             'method' => ['required', Rule::in(['bsi', 'qris'])],
-            'amount' => [
-                'required',
-                'integer',
-                'min:' . config('qurma.min_deposit', 100000),
-            ],
+            'amount' => ['required', 'integer', 'min:1'],
             'proof' => [
                 'required',
                 'file',
@@ -91,6 +87,7 @@ class PaymentSubmissionController extends Controller
                 $validated,
                 $proofPath
             ) {
+                // Kunci user agar tidak ada pengajuan bersamaan.
                 $user = User::query()
                     ->whereKey($userId)
                     ->lockForUpdate()
@@ -98,14 +95,15 @@ class PaymentSubmissionController extends Controller
 
                 if ($user->account_status !== 'active') {
                     return [
-                        'error' => 'Akun harus berstatus aktif untuk melakukan top-up.',
-                        'status' => 403,
+                        'error' => 'Akun harus aktif untuk mengajukan top-up.',
+                        'status' => 409,
                     ];
                 }
 
+                // Pastikan tabungan milik peserta yang login.
                 $saving = Saving::query()
-                    ->whereKey($id)
                     ->where('user_id', $user->id)
+                    ->whereKey($id)
                     ->lockForUpdate()
                     ->first();
 
@@ -123,16 +121,38 @@ class PaymentSubmissionController extends Controller
                     ];
                 }
 
-                $pendingSubmission = PaymentSubmission::query()
+                // Cegah pengajuan top-up ganda yang masih pending.
+                $hasPending = PaymentSubmission::query()
                     ->where('saving_id', $saving->id)
                     ->where('kind', 'topup')
                     ->where('status', 'pending')
                     ->exists();
 
-                if ($pendingSubmission) {
+                if ($hasPending) {
                     return [
                         'error' => 'Masih ada pengajuan top-up yang menunggu verifikasi.',
                         'status' => 409,
+                    ];
+                }
+
+                // Hitung sisa target dari deposit yang sudah diverifikasi.
+                $totalPaid = (int) $saving->deposits()->sum('amount');
+                $remaining = max(
+                    0,
+                    (int) $saving->target_amount - $totalPaid
+                );
+
+                if ($remaining <= 0) {
+                    return [
+                        'error' => 'Target tabungan sudah terpenuhi.',
+                        'status' => 409,
+                    ];
+                }
+
+                if ((int) $validated['amount'] > $remaining) {
+                    return [
+                        'error' => 'Nominal top-up melebihi sisa target tabungan.',
+                        'status' => 422,
                     ];
                 }
 
@@ -147,14 +167,14 @@ class PaymentSubmissionController extends Controller
                     'submitted_at' => now(),
                 ]);
 
-                // Ambil ulang data agar status default dari database terbaca.
-                $submission->refresh();
-
                 return [
                     'submission' => $submission,
+                    'participant_code' => $saving->code,
+                    'remaining' => $remaining,
                 ];
             }, 3);
 
+            // Hapus file jika pengajuan gagal karena aturan bisnis.
             if (isset($result['error'])) {
                 Storage::disk('local')->delete($proofPath);
 
@@ -168,7 +188,7 @@ class PaymentSubmissionController extends Controller
             throw $e;
         }
 
-        $submission = $result['submission'];
+        $submission = $result['submission']->refresh();
 
         return response()->json([
             'success' => true,
@@ -184,6 +204,8 @@ class PaymentSubmissionController extends Controller
                     'note' => $submission->note,
                     'submitted_at' => $submission->submitted_at?->toISOString(),
                 ],
+                'participant_code' => $result['participant_code'],
+                'remaining_before_submission' => $result['remaining'],
             ],
         ], 201);
     }

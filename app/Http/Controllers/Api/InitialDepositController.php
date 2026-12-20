@@ -137,7 +137,7 @@ class InitialDepositController extends Controller
             throw $e;
         }
 
-        $submission = $result['submission'];
+        $submission = $result['submission']->refresh();
 
         return response()->json([
             'success' => true,
