@@ -11,4 +11,4 @@ class DatabaseSeeder extends Seeder
         // Hanya akun admin. Tidak ada Test User.
         $this->call(AdminSeeder::class);
     }
-}   
+}
