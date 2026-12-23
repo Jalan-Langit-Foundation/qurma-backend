@@ -35,9 +35,11 @@ class SavingCalculator
     }
 
     public function registrationOpen(): bool
-    {
-        return now()->lte($this->registrationDeadline());
-    }
+{
+    return (bool) config('qurma.registration_enabled', true)
+        && (bool) ($this->settings()->registration_enabled ?? true)
+        && now()->lte($this->registrationDeadline());
+}
 
     /** Bulan (YYYY-MM) terakhir yang boleh dipakai cicilan. */
     public function lastInstallmentMonth(): string
@@ -193,8 +195,11 @@ class SavingCalculator
         $fulfillment = $saving->fulfillment?->status;
 
         return [
-            'id'      => $saving->id,
-            'package' => [
+    'id'           => $saving->id,
+    'code'         => $saving->code,
+    'qurban_for'   => $saving->qurban_for,
+    'mudhohi_name' => $saving->shohibul_name,
+    'package' => [
                 'code' => $saving->package_code,
                 'name' => config("qurma.packages.{$saving->package_code}.name", $saving->package_code),
             ],

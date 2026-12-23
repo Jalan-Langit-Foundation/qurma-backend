@@ -4,16 +4,49 @@ namespace App\Http\Requests;
 
 use App\Services\SavingCalculator;
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use App\Models\TermsAcceptance;
 use Illuminate\Validation\Rule;
 
 class StoreSavingRequest extends ApiRequest
 {
+    public function authorize(): bool
+{
+    return app(SavingCalculator::class)->registrationOpen()
+        && TermsAcceptance::userHasConsented((int) $this->user()?->id);
+}
+
+protected function failedAuthorization(): void
+{
+    $calc = app(SavingCalculator::class);
+
+    if (! $calc->registrationOpen()) {
+        $message = now()->gt($calc->registrationDeadline())
+            ? 'Pendaftaran Tabungan Qurban sudah ditutup (batas pendaftaran: ' . $calc->registrationDeadlineLabel() . ')'
+            : 'Pendaftaran Tabungan Qurban sedang ditutup';
+    } else {
+        $message = 'Akun ini belum menyetujui Syarat & Ketentuan';
+    }
+
+    throw new HttpResponseException(response()->json([
+        'success' => false,
+        'message' => $message,
+    ], 403));
+}
+
     public function rules(): array
     {
         $calc = app(SavingCalculator::class);
 
         return [
             'package_code' => ['required', Rule::in(array_keys(config('qurma.packages')))],
+            'qurban_for' => ['required', Rule::in(['self', 'other'])],
+            'mudhohi_name' => [
+                'nullable',
+                'string',
+                'max:100',
+                'required_if:qurban_for,other',
+            ],
             'start_month'  => [
                 'bail', 'required', 'date_format:Y-m',
                 function ($attribute, $value, $fail) use ($calc) {

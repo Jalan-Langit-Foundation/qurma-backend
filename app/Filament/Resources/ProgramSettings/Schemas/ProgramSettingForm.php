@@ -13,6 +13,11 @@ class ProgramSettingForm
     {
         return $schema
             ->components([
+                Toggle::make('registration_enabled')
+                    ->label('Registrasi aktif')
+                    ->default(true)
+                    ->helperText('Matikan untuk menutup pendaftaran peserta baru melalui website.'),
+
                 DatePicker::make('idul_adha_date')
                     ->label('Tanggal Idul Adha (resmi)')
                     ->native(false)

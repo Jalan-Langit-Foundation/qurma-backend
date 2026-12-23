@@ -14,6 +14,9 @@ class ProgramSettingsTable
     {
         return $table
             ->columns([
+                IconColumn::make('registration_enabled')
+                    ->label('Registrasi aktif')
+                    ->boolean(),
                 TextColumn::make('idul_adha_date')
                     ->label('Idul Adha (resmi)')
                     ->date('d M Y')

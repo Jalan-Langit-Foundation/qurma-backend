@@ -22,8 +22,12 @@ class ReportForm
                         ->mapWithKeys(fn ($s) => [
                             $s->id => $s->user->name . ' - '
                                 . config("qurma.packages.{$s->package_code}.name", $s->package_code)
+                                . ' (Grade '
+                                . config("qurma.packages.{$s->package_code}.grade", '-')
+                                . ')'
                                 . ' (#' . $s->id . ')',
-                        ]))
+                        ])
+                    )
                     ->searchable()
                     ->unique(ignoreRecord: true)
                     ->disabledOn('edit')

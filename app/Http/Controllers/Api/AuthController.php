@@ -3,127 +3,122 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Models\TermsAcceptance;
 use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
-    // 1. Fungsi Register
-    public function register(Request $request)
+    public function register(RegisterRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'name'     => 'required|max:100',
-            'email'    => 'required|email|unique:users,email',
-            'phone'    => ['required', 'regex:/^(08|62)\d{8,13}$/'],
-            'password' => 'required|min:8|same:password_confirmation',
-        ], [
-            'email.unique'   => 'Email sudah terdaftar',
-            'phone.required' => 'Nomor WhatsApp wajib diisi',
-        ]);
+        $validated = $request->validated();
 
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Data tidak valid',
-                'errors'  => $validator->errors()
-            ], 422);
-        }
+        $user = DB::transaction(function () use ($validated, $request) {
+            $user = new User();
 
-        $user = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'phone'    => $request->phone,
-            'password' => $request->password,
-        ]);
+            $user->forceFill([
+                'name'           => $validated['name'],
+                'email'          => $validated['email'],
+                'phone'          => $validated['phone'],
+                'password'       => $validated['password'],
+                'role'           => 'user',
+                'account_status' => 'unpaid',
+            ])->save();
 
-        $user->role = 'user';
-        $user->save();
+            TermsAcceptance::create([
+                'user_id'                 => $user->id,
+                'terms_version'           => $validated['terms_version'],
+                'terms_accepted'          => true,
+                'sedekah_transfer_consent' => true,
+                'accepted_at'             => now(),
+                'client_accepted_at'      => isset($validated['terms_accepted_at'])
+                    ? Carbon::parse($validated['terms_accepted_at'])
+                        ->setTimezone(config('app.timezone'))
+                    : null,
+                'ip_address'              => $request->ip(),
+                'user_agent'              => Str::limit(
+                    (string) $request->userAgent(),
+                    255,
+                    ''
+                ),
+            ]);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            return $user;
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Registrasi berhasil',
-            'data'    => [
-                'token' => $token,
+            'data' => [
+                'token' => $user->createToken('auth_token')->plainTextToken,
                 'user'  => $this->userData($user),
-            ]
+            ],
         ], 201);
     }
 
-    // 2. Fungsi Login (Ini yang tadi hilang/belum ada!)
-    public function login(Request $request)
+    public function login(LoginRequest $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
-            'email'    => 'required|email',
-            'password' => 'required',
-        ], [
-            'email.required' => 'Email wajib diisi',
-        ]);
+        $data = $request->validated();
 
-        if ($validator->fails()) {
+        $user = User::whereRaw('LOWER(email) = ?', [$data['email']])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Data tidak valid',
-                'errors'  => $validator->errors()
-            ], 422);
-        }
-
-        $user = User::where('email', $request->email)->first();
-
-        if (!$user || !Hash::check($request->password, $user->password)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Email atau password salah'
+                'message' => 'Email atau password salah',
             ], 401);
         }
-
-        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'success' => true,
             'message' => 'Login berhasil',
-            'data'    => [
-                'token' => $token,
+            'data' => [
+                'token' => $user->createToken('auth_token')->plainTextToken,
                 'user'  => $this->userData($user),
-            ]
+            ],
         ]);
     }
 
-    // 3. Fungsi Logout
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'success' => true,
-            'message' => 'Logout berhasil'
+            'message' => 'Logout berhasil',
         ]);
     }
 
-    // 4. Fungsi Me (Get Profil)
-    public function me(Request $request)
+    public function me(Request $request): JsonResponse
     {
         return response()->json([
             'success' => true,
             'message' => 'Data profil',
-            'data'    => [
-                'user' => $this->userData($request->user())
-            ]
+            'data' => [
+                'user' => $this->userData($request->user()),
+            ],
         ]);
     }
 
-    // Helper Format Data User
     private function userData(User $user): array
     {
         return [
-            'id'    => $user->id,
-            'name'  => $user->name,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'role'  => $user->role,
+            'id'              => $user->id,
+            'name'            => $user->name,
+            'email'           => $user->email,
+            'phone'           => $user->phone,
+            'role'            => $user->role,
+            'account_status'  => $user->account_status,
+            'participant_code' => $user->savings()
+                ->latest('id')
+                ->value('code'),
         ];
     }
 }
